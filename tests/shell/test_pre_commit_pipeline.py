@@ -89,6 +89,11 @@ def _invoke(
     )
 
 
+def _stage_pipeline_input(repo: Path) -> None:
+    (repo / "config" / "thing.yaml").write_text("key: value\n")
+    _run_cmd(["git", "add", "config/thing.yaml"], repo)
+
+
 class TestSkipPath:
     """STEP 0 short-circuits when no pipeline inputs are staged."""
 
@@ -180,14 +185,9 @@ class TestShellPortability:
 class TestGeneratedOutputRecovery:
     """Pipeline failures cannot leave generated specs modified or staged."""
 
-    @staticmethod
-    def _stage_pipeline_input(repo: Path) -> None:
-        (repo / "config" / "thing.yaml").write_text("key: value\n")
-        _run_cmd(["git", "add", "config/thing.yaml"], repo)
-
     def test_pipeline_failure_restores_generated_output(self, tmp_path: Path) -> None:
         repo = _setup_repo(tmp_path, _project_hook())
-        self._stage_pipeline_input(repo)
+        _stage_pipeline_input(repo)
 
         result = _invoke(
             repo,
@@ -210,7 +210,7 @@ exit 0
 
     def test_lint_failure_restores_generated_output_before_staging(self, tmp_path: Path) -> None:
         repo = _setup_repo(tmp_path, _project_hook())
-        self._stage_pipeline_input(repo)
+        _stage_pipeline_input(repo)
 
         result = _invoke(
             repo,
@@ -237,7 +237,7 @@ exit 0
     def test_release_branch_rejects_and_restores_version_downgrade(self, tmp_path: Path) -> None:
         repo = _setup_repo(tmp_path, _project_hook())
         _run_cmd(["git", "checkout", "-q", "-b", "release/v2.1.208"], repo)
-        self._stage_pipeline_input(repo)
+        _stage_pipeline_input(repo)
 
         result = _invoke(
             repo,
@@ -260,7 +260,7 @@ exit 0
 
     def test_success_force_stages_ignored_generated_output(self, tmp_path: Path) -> None:
         repo = _setup_repo(tmp_path, _project_hook())
-        self._stage_pipeline_input(repo)
+        _stage_pipeline_input(repo)
 
         result = _invoke(
             repo,
@@ -281,7 +281,7 @@ exit 0
 
     def test_interrupt_restores_ignored_generated_output_and_index(self, tmp_path: Path) -> None:
         repo = _setup_repo(tmp_path, _project_hook())
-        self._stage_pipeline_input(repo)
+        _stage_pipeline_input(repo)
 
         result = _invoke(
             repo,
@@ -352,7 +352,7 @@ class TestReleaseStamping:
     def test_release_branch_stamps_regenerated_output_before_lint(self, tmp_path: Path) -> None:
         repo = _setup_repo(tmp_path, _project_hook())
         _run_cmd(["git", "checkout", "-q", "-b", "release/v2.1.208"], repo)
-        TestGeneratedOutputRecovery._stage_pipeline_input(repo)
+        _stage_pipeline_input(repo)
         project = Path(__file__).resolve().parents[2]
         (repo / "scripts/stamp_release_version.py").write_bytes(
             (project / "scripts/stamp_release_version.py").read_bytes()
@@ -385,7 +385,7 @@ exit 0
     def test_stamper_failure_restores_output_and_index(self, tmp_path: Path) -> None:
         repo = _setup_repo(tmp_path, _project_hook())
         _run_cmd(["git", "checkout", "-q", "-b", "release/v2.1.208"], repo)
-        TestGeneratedOutputRecovery._stage_pipeline_input(repo)
+        _stage_pipeline_input(repo)
         result = _invoke(
             repo,
             python_script="""#!/usr/bin/env bash
@@ -407,7 +407,7 @@ exit 0
     def test_malformed_release_version_cannot_be_stamped(self, tmp_path: Path) -> None:
         repo = _setup_repo(tmp_path, _project_hook())
         _run_cmd(["git", "checkout", "-q", "-b", "release/v2.1"], repo)
-        TestGeneratedOutputRecovery._stage_pipeline_input(repo)
+        _stage_pipeline_input(repo)
         result = _invoke(repo)
         assert result.returncode != 0
         assert not _is_indexed(repo, "docs/specifications/api/index.json")
