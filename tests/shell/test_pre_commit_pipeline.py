@@ -1,18 +1,19 @@
 # Copyright (c) 2026 Robin Mordasiewicz. MIT License.
 
-"""Tests for scripts/hooks/pre-commit-pipeline.sh.
+"""Exercise hook input decisions, release stamping and transactional cleanup.
 
-Specifically, the STEP 0 input-fingerprint skip that short-circuits the
-~13 min enrichment pipeline when no pipeline-input files are staged.
-The full pipeline run is NOT exercised here — we only verify the skip
-decision against a throwaway git repo.
+Throwaway Git repositories control pipeline generation; release binding executes
+the production stamper before the lint and staging boundaries.
 """
 
 from __future__ import annotations
 
+import json
 import os
+import shlex
 import stat
 import subprocess
+import sys
 from pathlib import Path
 
 _HOOK_RELATIVE = "scripts/hooks/pre-commit-pipeline.sh"
@@ -343,3 +344,70 @@ def _run_output(cmd: list[str], cwd: Path) -> str:
 def _project_hook() -> Path:
     """Path to the repo's own copy of the hook."""
     return _PROJECT_HOOK
+
+
+class TestReleaseStamping:
+    """The real stamper binds regenerated documents before linting and staging."""
+
+    def test_release_branch_stamps_regenerated_output_before_lint(self, tmp_path: Path) -> None:
+        repo = _setup_repo(tmp_path, _project_hook())
+        _run_cmd(["git", "checkout", "-q", "-b", "release/v2.1.208"], repo)
+        TestGeneratedOutputRecovery._stage_pipeline_input(repo)
+        project = Path(__file__).resolve().parents[2]
+        (repo / "scripts/stamp_release_version.py").write_bytes(
+            (project / "scripts/stamp_release_version.py").read_bytes()
+        )
+        python_script = f"""#!/usr/bin/env bash
+if [ "$1" = "-m" ] && [ "$2" = "scripts.pipeline" ]; then
+  printf '{{"version":"2.1.207","qualified":false}}\\n' > docs/specifications/api/index.json
+  printf '{{"openapi":"3.0.3","info":{{"version":"2.1.207"}}}}\\n' > docs/specifications/api/openapi.json
+  printf '{{"$schema":"urn:format:v1","version":"1.0.0"}}\\n' > docs/specifications/api/format.json
+  exit 0
+fi
+if [ "$1" = "-m" ] && [ "$2" = "scripts.stamp_release_version" ]; then
+  exec {shlex.quote(sys.executable)} "$@"
+fi
+if [ "$1" = "scripts/lint.py" ]; then
+  exec {shlex.quote(sys.executable)} -c 'import json; from pathlib import Path; root=Path("docs/specifications/api"); assert json.loads((root/"index.json").read_text()) == {{"version":"2.1.208","qualified":False}}; assert json.loads((root/"openapi.json").read_text())["info"]["version"] == "2.1.208"; assert json.loads((root/"format.json").read_text())["version"] == "1.0.0"'
+fi
+exit 0
+"""
+        result = _invoke(repo, python_script=python_script)
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert _is_indexed(repo, "docs/specifications/api/index.json")
+        assert json.loads(
+            _run_output(["git", "show", ":docs/specifications/api/index.json"], repo)
+        ) == {
+            "version": "2.1.208",
+            "qualified": False,
+        }
+
+    def test_stamper_failure_restores_output_and_index(self, tmp_path: Path) -> None:
+        repo = _setup_repo(tmp_path, _project_hook())
+        _run_cmd(["git", "checkout", "-q", "-b", "release/v2.1.208"], repo)
+        TestGeneratedOutputRecovery._stage_pipeline_input(repo)
+        result = _invoke(
+            repo,
+            python_script="""#!/usr/bin/env bash
+if [ "$1" = "-m" ] && [ "$2" = "scripts.pipeline" ]; then
+  printf '{"version":"2.1.207"}\\n' > docs/specifications/api/index.json
+fi
+if [ "$1" = "-m" ] && [ "$2" = "scripts.stamp_release_version" ]; then
+  exit 7
+fi
+exit 0
+""",
+        )
+        assert result.returncode == 7
+        assert (
+            repo / "docs/specifications/api/index.json"
+        ).read_text() == '{"version":"2.1.208"}\n'
+        assert not _is_indexed(repo, "docs/specifications/api/index.json")
+
+    def test_malformed_release_version_cannot_be_stamped(self, tmp_path: Path) -> None:
+        repo = _setup_repo(tmp_path, _project_hook())
+        _run_cmd(["git", "checkout", "-q", "-b", "release/v2.1"], repo)
+        TestGeneratedOutputRecovery._stage_pipeline_input(repo)
+        result = _invoke(repo)
+        assert result.returncode != 0
+        assert not _is_indexed(repo, "docs/specifications/api/index.json")
