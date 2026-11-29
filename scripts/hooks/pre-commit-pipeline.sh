@@ -108,6 +108,22 @@ if ! $PYTHON -m scripts.pipeline; then
   exit 1
 fi
 
+# Bind regenerated build versions to the validated release branch before linting.
+# The pipeline derives its default from published tags; the owning release
+# workflow applies the same explicit stamp to a pending release.
+RELEASE_BRANCH=$(git branch --show-current)
+case "$RELEASE_BRANCH" in
+release/v*)
+  RELEASE_VERSION=${RELEASE_BRANCH#release/v}
+  RELEASE_VERSION_PATTERN='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+  if ! [[ "$RELEASE_VERSION" =~ $RELEASE_VERSION_PATTERN ]]; then
+    echo -e "${RED}ERROR: Release branch has an invalid version.${NC}"
+    exit 1
+  fi
+  "$PYTHON" -m scripts.stamp_release_version "$OUTPUT_DIR" --version "$RELEASE_VERSION"
+  ;;
+esac
+
 # =============================================================================
 # STEP 2: Run Spectral Linting on ALL generated specs (same as GitHub Actions)
 # =============================================================================
