@@ -1,12 +1,12 @@
 # Changelog
 
-## Version 12.5.4 (2026-11-29)
+## Version 12.5.5 (2026-12-01)
 
 ### Version Information
-- **Full Version**: 12.5.4
+- **Full Version**: 12.5.5
 - **Upstream Timestamp**: unknown
 - **Upstream ETag**: unknown
-- **Enriched Version**: 12.5.4
+- **Enriched Version**: 12.5.5
 
 ### Release Type
 - **patch** release
@@ -46,7 +46,7 @@ docs/specifications/api/
 \`\`\`
 
 ### Download
-- ZIP Package: F5xc-api-(unknown-12.5.4).zip
+- ZIP Package: F5xc-api-(unknown-12.5.5).zip
 
 ### Source
 - Source: F5 Distributed Cloud OpenAPI specifications
