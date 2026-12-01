@@ -1,6 +1,6 @@
 # Enrichment coverage
 
-Version: 12.5.4; dialect: 3.0.3
+Version: 12.5.5; dialect: 3.0.3
 
 | Measurement | Count |
 | --- | ---: |
