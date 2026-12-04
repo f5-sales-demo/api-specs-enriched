@@ -46,16 +46,56 @@ AUTHORIZED_AUTOMATION_BRANCH = re.compile(
 )
 
 
+RECONCILER_BRANCH = re.compile(
+    r"governance/(?:reconcile|sync-managed-files)-"
+    r"(?P<source>[0-9a-f]{12})-(?P<repository>[A-Za-z0-9_.-]+)",
+)
+RECONCILER_RECEIPT = re.compile(
+    r"^<!-- governance-reconciler source=([0-9a-f]{40}) desired-tree=[0-9a-f]{64} -->",
+)
+
+
+def _matches_reconciler_receipt(
+    branch: re.Match[str],
+    pull_request: dict[str, object],
+    event_repository: object,
+    repository: str,
+) -> bool:
+    """Bind current producer names to their exact event ref, repository and source."""
+    body = pull_request.get("body")
+    receipt = RECONCILER_RECEIPT.match(body) if isinstance(body, str) else None
+    head = pull_request.get("head")
+    base = pull_request.get("base")
+    base_repository = base.get("repo") if isinstance(base, dict) else None
+    return (
+        REPOSITORY_RE.fullmatch(repository) is not None
+        and branch.group("repository") == repository.rsplit("/", 1)[1]
+        and isinstance(head, dict)
+        and head.get("ref") == branch.group(0)
+        and isinstance(base_repository, dict)
+        and base_repository.get("full_name") == repository
+        and isinstance(event_repository, dict)
+        and event_repository.get("full_name") == repository
+        and receipt is not None
+        and receipt.group(1).startswith(branch.group("source"))
+    )
+
+
 def _is_authorized_automation_branch() -> bool:
     """Return whether GitHub proves an exact, same-repository automation PR."""
     head_ref = os.environ.get("GITHUB_HEAD_REF", "")
     repository = os.environ.get("GITHUB_REPOSITORY", "")
     event_path = os.environ.get("GITHUB_EVENT_PATH", "")
+    reconciler = (
+        RECONCILER_BRANCH.fullmatch(head_ref)
+        if AUTHORIZED_AUTOMATION_BRANCH.fullmatch(head_ref) is None
+        else None
+    )
     if (
         not head_ref
         or not repository
         or not event_path
-        or AUTHORIZED_AUTOMATION_BRANCH.fullmatch(head_ref) is None
+        or (AUTHORIZED_AUTOMATION_BRANCH.fullmatch(head_ref) is None and reconciler is None)
     ):
         return False
 
@@ -77,7 +117,15 @@ def _is_authorized_automation_branch() -> bool:
     if not isinstance(head_repo, dict):
         return False
     head_repository = head_repo.get("full_name")
-    return isinstance(head_repository, str) and head_repository == repository
+    same_repository = isinstance(head_repository, str) and head_repository == repository
+    if reconciler is None:
+        return same_repository
+    return same_repository and _matches_reconciler_receipt(
+        reconciler,
+        pull_request,
+        event.get("repository"),
+        repository,
+    )
 
 
 class GovernanceViolationError(RuntimeError):
