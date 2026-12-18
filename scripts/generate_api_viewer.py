@@ -28,6 +28,12 @@ INDEX_JSON = SPEC_DIR / "index.json"
 OPENAPI_CONFIG_PATH = Path("docs/openapi-specs-config.json")
 
 RESOURCE_NAVIGATION = {
+    "ddos": (
+        "infraprotect_asn",
+        "infraprotect_asn_prefix",
+        "infraprotect_internet_prefix_advertisement",
+        "infraprotect_tunnel",
+    ),
     "network": ("advertise_policy", "route"),
     "service_mesh": ("endpoint",),
     "virtual": ("cluster", "virtual_host"),
