@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import json
+from urllib.parse import urljoin
+
+import pytest
 
 from scripts import generate_api_viewer
 
@@ -66,3 +69,33 @@ def test_domain_summary_omits_blank_generated_sections(tmp_path, monkeypatch) ->
     assert "\n\n\n" not in rendered
     assert "## Use Cases" not in rendered
     assert "## Primary Resources" not in rendered
+
+
+def test_resource_page_lists_all_and_only_exact_resource_operations() -> None:
+    spec = {
+        "paths": {
+            "/widget": {
+                "get": {"operationId": "ves.io.schema.widget.API.List"},
+                "post": {"operationId": "ves.io.schema.widget.API.Create"},
+                "x-source": "ignored",
+            },
+            "/widget-set": {"get": {"operationId": "ves.io.schema.widget_set.API.List"}},
+        },
+    }
+    page = generate_api_viewer.generate_resource_page("example", "widget", spec)
+    assert "title: Widget API resource" in page
+    assert "| [GET](../../../example/operations/vesioschemawidgetapilist/) |" in page
+    assert "| [POST](../../../example/operations/vesioschemawidgetapicreate/) |" in page
+    assert "widget-set" not in page
+    route = "https://example.test/project/api-reference/resources/example/widget/"
+    assert urljoin(route, "../../../example/operations/vesioschemawidgetapilist/") == (
+        "https://example.test/project/api-reference/example/operations/vesioschemawidgetapilist/"
+    )
+    assert urljoin(route, "../../../../specifications/api/example.json") == (
+        "https://example.test/project/specifications/api/example.json"
+    )
+
+
+def test_resource_page_requires_exact_operations() -> None:
+    with pytest.raises(ValueError, match="No OpenAPI operations"):
+        generate_api_viewer.generate_resource_page("example", "widget", {"paths": {}})
