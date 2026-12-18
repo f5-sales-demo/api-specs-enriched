@@ -77,6 +77,24 @@ def test_unchanged_and_changed_feed_preserve_manifest_and_list_order(
     assert json.loads(spec_path.read_text())["info"][allowlist.EXTENSION]["manifest"] == changed
 
 
+def test_changed_source_url_is_detected_with_the_same_manifest(
+    monkeypatch: pytest.MonkeyPatch, manifest: dict, spec_path: Path
+) -> None:
+    current = allowlist.extension(manifest)
+    current["source_url"] = "https://example.com/previous-feed.json"
+    spec = json.loads(spec_path.read_text())
+    spec["info"][allowlist.EXTENSION] = current
+    spec_path.write_text(json.dumps(spec))
+    fake_fetch(monkeypatch, json.dumps(manifest).encode())
+
+    assert allowlist.check(spec_path) is True
+    assert allowlist.update(spec_path) is True
+    assert allowlist.check(spec_path) is False
+    assert json.loads(spec_path.read_text())["info"][allowlist.EXTENSION] == allowlist.extension(
+        manifest
+    )
+
+
 def test_cached_openapi_is_refreshed_after_restore(
     monkeypatch: pytest.MonkeyPatch, manifest: dict, spec_path: Path
 ) -> None:

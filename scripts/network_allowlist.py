@@ -16,10 +16,7 @@ from typing import Any
 
 from scripts.utils.json_writer import write_json_file
 
-SOURCE_URL = (
-    "https://docs.cloud.f5.com/docs-v2/downloads/platform/reference/"
-    "network-cloud-ref/ips-domains.json"
-)
+SOURCE_URL = "https://docs.f5.com/distributed-cloud/reference/ips-domains.json"
 EXTENSION = "x-f5xc-network-allowlist"
 DEFAULT_OPENAPI = Path("docs/specifications/api/openapi.json")
 MAX_BYTES = 1024 * 1024
@@ -215,10 +212,14 @@ def _load_openapi(path: Path) -> dict[str, Any]:
 
 
 def check(path: Path = DEFAULT_OPENAPI) -> bool:
-    """Return whether the live digest differs from the checked-out document."""
+    """Return whether the live digest or publisher URL differs from the document."""
     manifest = fetch()
     current = _load_openapi(path)["info"].get(EXTENSION)
-    return not isinstance(current, dict) or current.get("sha256") != digest(manifest)
+    return (
+        not isinstance(current, dict)
+        or current.get("sha256") != digest(manifest)
+        or current.get("source_url") != SOURCE_URL
+    )
 
 
 def update(path: Path = DEFAULT_OPENAPI) -> bool:
