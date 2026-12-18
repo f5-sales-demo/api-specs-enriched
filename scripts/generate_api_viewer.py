@@ -14,6 +14,7 @@ Usage:
 from __future__ import annotations
 
 import json
+import re
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -25,6 +26,12 @@ MDX_DIR = Path("docs/api-reference")
 ENGLISH_MDX_DIR = Path("docs/en/api-reference")
 INDEX_JSON = SPEC_DIR / "index.json"
 OPENAPI_CONFIG_PATH = Path("docs/openapi-specs-config.json")
+
+RESOURCE_NAVIGATION = {
+    "network": ("advertise_policy", "route"),
+    "service_mesh": ("endpoint",),
+    "virtual": ("cluster", "virtual_host"),
+}
 
 
 def generate_openapi_specs_config(specs: list[dict]) -> str:
@@ -241,6 +248,57 @@ sidebar:
     return "\n\n".join(section for section in sections if section) + "\n"
 
 
+def generate_resource_page(domain: str, resource: str, spec: dict) -> str:
+    """Index the exact operations for one resource without selecting an operation."""
+    rows = []
+    seen = set()
+    prefix = f"ves.io.schema.{resource}"
+    for path, methods in sorted(spec["paths"].items()):
+        for method in HTTP_METHODS:
+            operation = methods.get(method, {})
+            identity = operation.get("operationId", "")
+            if identity.rsplit(".", 2)[0] != prefix:
+                continue
+            slug = re.sub(r"[^a-z0-9_-]", "", identity.lower())
+            if not slug or slug in seen:
+                raise ValueError(f"Ambiguous operation route for {domain}/{resource}: {identity}")
+            seen.add(slug)
+            destination = f"../../../{domain}/operations/{slug}/"
+            rows.append(f"| [{method.upper()}]({destination}) | `{_escape_mdx(path)}` |")
+    if not rows:
+        raise ValueError(f"No OpenAPI operations found for {domain}/{resource}")
+    title = resource.replace("_", " ").title()
+    table = "\n".join(rows)
+    return f"""---
+title: {title} API resource
+description: OpenAPI operations for the {resource} resource in the {domain} domain.
+sidebar:
+    hidden: true
+---
+
+The operation pages below provide request and response schemas for the {title} resource.
+For the complete domain specification, see the [OpenAPI document](../../../../specifications/api/{domain}.json).
+
+## Operations
+
+| Method | Path |
+| --- | --- |
+{table}
+"""
+
+
+def generate_resource_pages() -> dict[str, str]:
+    """Generate stable, distinct destinations for the documented resource links."""
+    result = {}
+    for domain, resources in RESOURCE_NAVIGATION.items():
+        spec = json.loads((SPEC_DIR / f"{domain}.json").read_bytes())
+        for resource in resources:
+            result[f"resources/{domain}/{resource}.mdx"] = generate_resource_page(
+                domain, resource, spec
+            )
+    return result
+
+
 def main() -> int:
     """Generate catalog page and plugin configuration."""
     if not INDEX_JSON.exists():
@@ -260,6 +318,7 @@ def main() -> int:
         for spec in specs
         if spec.get("path_count", 0) > 0
     }
+    resource_pages = generate_resource_pages()
     valid_stems = {"index", *summaries}
     for directory in (MDX_DIR, ENGLISH_MDX_DIR):
         directory.mkdir(parents=True, exist_ok=True)
@@ -269,12 +328,18 @@ def main() -> int:
         (directory / "index.mdx").write_text(generate_catalog_mdx(specs))
         for stem, rendered in summaries.items():
             (directory / f"{stem}.mdx").write_text(rendered)
+        for relative, rendered in resource_pages.items():
+            destination = directory / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_text(rendered)
     # Generate starlight-openapi plugin configuration
     config_content = generate_openapi_specs_config(specs)
     OPENAPI_CONFIG_PATH.write_text(config_content)
 
     print(f"Generated catalog pages at {MDX_DIR} and {ENGLISH_MDX_DIR}")
-    print(f"Generated {len(summaries)} domain summary pages per location")
+    print(
+        f"Generated {len(summaries)} domain summary and {len(resource_pages)} resource pages per location"
+    )
     print(f"Generated OpenAPI specs config at {OPENAPI_CONFIG_PATH}")
     return 0
 
