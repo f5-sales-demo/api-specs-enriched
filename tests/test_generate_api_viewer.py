@@ -130,3 +130,23 @@ def test_namespaced_monitor_resource_includes_only_its_operations(kind: str, oth
     assert f"{slug}customapigetfiltered{kind}monitorlist/" in page
     assert f"{other}-monitor" not in page
     assert "../../../../specifications/api/observability.json" in page
+
+
+def test_dns_resource_preserves_literal_path_placeholders_in_code_spans() -> None:
+    path = "/namespaces/{metadata.namespace}/v1_dns_monitors/{metadata.name}"
+    spec = {
+        "paths": {
+            path: {
+                "get": {
+                    "operationId": "ves.io.schema.observability.synthetic_monitor.v1_dns_monitor.API.Get"
+                },
+            },
+        },
+    }
+
+    page = generate_api_viewer.generate_resource_page(
+        "observability", "synthetic_monitorv1_dns_monitor", spec
+    )
+
+    assert f"`{path}`" in page
+    assert "&#123;" not in page and "&#125;" not in page
