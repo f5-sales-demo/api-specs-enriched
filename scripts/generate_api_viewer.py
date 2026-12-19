@@ -35,8 +35,17 @@ RESOURCE_NAVIGATION = {
         "infraprotect_tunnel",
     ),
     "network": ("advertise_policy", "route"),
+    "observability": ("synthetic_monitorv1_http_monitor",),
     "service_mesh": ("endpoint",),
     "virtual": ("cluster", "virtual_host"),
+}
+
+
+RESOURCE_IDENTITIES = {
+    ("observability", "synthetic_monitorv1_http_monitor"): (
+        "ves.io.schema.observability.synthetic_monitor.v1_http_monitor",
+        "HTTP Monitor",
+    ),
 }
 
 
@@ -258,7 +267,10 @@ def generate_resource_page(domain: str, resource: str, spec: dict) -> str:
     """Index the exact operations for one resource without selecting an operation."""
     rows = []
     seen = set()
-    prefix = f"ves.io.schema.{resource}"
+    prefix, title = RESOURCE_IDENTITIES.get(
+        (domain, resource),
+        (f"ves.io.schema.{resource}", resource.replace("_", " ").title()),
+    )
     for path, methods in sorted(spec["paths"].items()):
         for method in HTTP_METHODS:
             operation = methods.get(method, {})
@@ -273,7 +285,6 @@ def generate_resource_page(domain: str, resource: str, spec: dict) -> str:
             rows.append(f"| [{method.upper()}]({destination}) | `{_escape_mdx(path)}` |")
     if not rows:
         raise ValueError(f"No OpenAPI operations found for {domain}/{resource}")
-    title = resource.replace("_", " ").title()
     table = "\n".join(rows)
     return f"""---
 title: {title} API resource

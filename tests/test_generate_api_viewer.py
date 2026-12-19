@@ -99,3 +99,43 @@ def test_resource_page_lists_all_and_only_exact_resource_operations() -> None:
 def test_resource_page_requires_exact_operations() -> None:
     with pytest.raises(ValueError, match="No OpenAPI operations"):
         generate_api_viewer.generate_resource_page("example", "widget", {"paths": {}})
+
+
+def test_namespaced_http_monitor_resource_includes_only_its_operations() -> None:
+    spec = {
+        "paths": {
+            "/http-monitors": {
+                "get": {
+                    "operationId": "ves.io.schema.observability.synthetic_monitor.v1_http_monitor.API.List",
+                },
+                "post": {
+                    "operationId": "ves.io.schema.observability.synthetic_monitor.v1_http_monitor.API.Create",
+                },
+            },
+            "/filter-http-monitors": {
+                "post": {
+                    "operationId": "ves.io.schema.observability.synthetic_monitor.v1_http_monitor.CustomAPI.GetFilteredHTTPMonitorList",
+                },
+            },
+            "/dns-monitors": {
+                "get": {
+                    "operationId": "ves.io.schema.observability.synthetic_monitor.v1_dns_monitor.API.List",
+                },
+            },
+        },
+    }
+
+    page = generate_api_viewer.generate_resource_page(
+        "observability", "synthetic_monitorv1_http_monitor", spec
+    )
+
+    assert "title: HTTP Monitor API resource" in page
+    assert page.count("../../../observability/operations/") == 3
+    assert "vesioschemaobservabilitysynthetic_monitorv1_http_monitorapilist/" in page
+    assert "vesioschemaobservabilitysynthetic_monitorv1_http_monitorapicreate/" in page
+    assert (
+        "vesioschemaobservabilitysynthetic_monitorv1_http_monitorcustomapigetfilteredhttpmonitorlist/"
+        in page
+    )
+    assert "dns-monitor" not in page
+    assert "../../../../specifications/api/observability.json" in page
