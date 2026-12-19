@@ -101,41 +101,53 @@ def test_resource_page_requires_exact_operations() -> None:
         generate_api_viewer.generate_resource_page("example", "widget", {"paths": {}})
 
 
-def test_namespaced_http_monitor_resource_includes_only_its_operations() -> None:
+@pytest.mark.parametrize(("kind", "other"), [("http", "dns"), ("dns", "http")])
+def test_namespaced_monitor_resource_includes_only_its_operations(kind: str, other: str) -> None:
+    prefix = f"ves.io.schema.observability.synthetic_monitor.v1_{kind}_monitor"
+    other_prefix = f"ves.io.schema.observability.synthetic_monitor.v1_{other}_monitor"
     spec = {
         "paths": {
-            "/http-monitors": {
-                "get": {
-                    "operationId": "ves.io.schema.observability.synthetic_monitor.v1_http_monitor.API.List",
-                },
-                "post": {
-                    "operationId": "ves.io.schema.observability.synthetic_monitor.v1_http_monitor.API.Create",
-                },
+            f"/{kind}-monitors": {
+                "get": {"operationId": f"{prefix}.API.List"},
+                "post": {"operationId": f"{prefix}.API.Create"},
             },
-            "/filter-http-monitors": {
-                "post": {
-                    "operationId": "ves.io.schema.observability.synthetic_monitor.v1_http_monitor.CustomAPI.GetFilteredHTTPMonitorList",
-                },
+            f"/filter-{kind}-monitors": {
+                "post": {"operationId": f"{prefix}.CustomAPI.GetFiltered{kind.upper()}MonitorList"},
             },
-            "/dns-monitors": {
+            f"/{other}-monitors": {"get": {"operationId": f"{other_prefix}.API.List"}},
+        },
+    }
+
+    page = generate_api_viewer.generate_resource_page(
+        "observability", f"synthetic_monitorv1_{kind}_monitor", spec
+    )
+
+    assert f"title: {kind.upper()} Monitor API resource" in page
+    assert page.count("../../../observability/operations/") == 3
+    slug = f"vesioschemaobservabilitysynthetic_monitorv1_{kind}_monitor"
+    assert f"{slug}apilist/" in page
+    assert f"{slug}apicreate/" in page
+    assert f"{slug}customapigetfiltered{kind}monitorlist/" in page
+    assert f"{other}-monitor" not in page
+    assert "../../../../specifications/api/observability.json" in page
+
+
+def test_dns_resource_preserves_literal_path_placeholders_in_code_spans() -> None:
+    path = "/namespaces/{metadata.namespace}/v1_dns_monitors/{metadata.name}"
+    spec = {
+        "paths": {
+            path: {
                 "get": {
-                    "operationId": "ves.io.schema.observability.synthetic_monitor.v1_dns_monitor.API.List",
+                    "operationId": "ves.io.schema.observability.synthetic_monitor.v1_dns_monitor.API.Get"
                 },
             },
         },
     }
 
     page = generate_api_viewer.generate_resource_page(
-        "observability", "synthetic_monitorv1_http_monitor", spec
+        "observability", "synthetic_monitorv1_dns_monitor", spec
     )
 
-    assert "title: HTTP Monitor API resource" in page
-    assert page.count("../../../observability/operations/") == 3
-    assert "vesioschemaobservabilitysynthetic_monitorv1_http_monitorapilist/" in page
-    assert "vesioschemaobservabilitysynthetic_monitorv1_http_monitorapicreate/" in page
-    assert (
-        "vesioschemaobservabilitysynthetic_monitorv1_http_monitorcustomapigetfilteredhttpmonitorlist/"
-        in page
-    )
-    assert "dns-monitor" not in page
-    assert "../../../../specifications/api/observability.json" in page
+    assert f"`{path}`" in page
+    assert "&#123;" not in page
+    assert "&#125;" not in page

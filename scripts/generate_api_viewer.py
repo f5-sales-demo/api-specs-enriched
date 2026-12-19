@@ -35,7 +35,7 @@ RESOURCE_NAVIGATION = {
         "infraprotect_tunnel",
     ),
     "network": ("advertise_policy", "route"),
-    "observability": ("synthetic_monitorv1_http_monitor",),
+    "observability": ("synthetic_monitorv1_http_monitor", "synthetic_monitorv1_dns_monitor"),
     "service_mesh": ("endpoint",),
     "virtual": ("cluster", "virtual_host"),
 }
@@ -45,6 +45,10 @@ RESOURCE_IDENTITIES = {
     ("observability", "synthetic_monitorv1_http_monitor"): (
         "ves.io.schema.observability.synthetic_monitor.v1_http_monitor",
         "HTTP Monitor",
+    ),
+    ("observability", "synthetic_monitorv1_dns_monitor"): (
+        "ves.io.schema.observability.synthetic_monitor.v1_dns_monitor",
+        "DNS Monitor",
     ),
 }
 
@@ -282,7 +286,13 @@ def generate_resource_page(domain: str, resource: str, spec: dict) -> str:
                 raise ValueError(f"Ambiguous operation route for {domain}/{resource}: {identity}")
             seen.add(slug)
             destination = f"../../../{domain}/operations/{slug}/"
-            rows.append(f"| [{method.upper()}]({destination}) | `{_escape_mdx(path)}` |")
+            # DNS paths use literal placeholders inside Markdown code spans.
+            shown_path = (
+                path
+                if (domain, resource) == ("observability", "synthetic_monitorv1_dns_monitor")
+                else _escape_mdx(path)
+            )
+            rows.append(f"| [{method.upper()}]({destination}) | `{shown_path}` |")
     if not rows:
         raise ValueError(f"No OpenAPI operations found for {domain}/{resource}")
     table = "\n".join(rows)
