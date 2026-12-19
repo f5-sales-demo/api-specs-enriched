@@ -149,4 +149,5 @@ def test_dns_resource_preserves_literal_path_placeholders_in_code_spans() -> Non
     )
 
     assert f"`{path}`" in page
-    assert "&#123;" not in page and "&#125;" not in page
+    assert "&#123;" not in page
+    assert "&#125;" not in page

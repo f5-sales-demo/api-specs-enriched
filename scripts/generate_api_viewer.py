@@ -288,7 +288,8 @@ def generate_resource_page(domain: str, resource: str, spec: dict) -> str:
             destination = f"../../../{domain}/operations/{slug}/"
             # DNS paths use literal placeholders inside Markdown code spans.
             shown_path = (
-                path if (domain, resource) == ("observability", "synthetic_monitorv1_dns_monitor")
+                path
+                if (domain, resource) == ("observability", "synthetic_monitorv1_dns_monitor")
                 else _escape_mdx(path)
             )
             rows.append(f"| [{method.upper()}]({destination}) | `{shown_path}` |")
