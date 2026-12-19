@@ -35,7 +35,7 @@ RESOURCE_NAVIGATION = {
         "infraprotect_tunnel",
     ),
     "network": ("advertise_policy", "route"),
-    "observability": ("synthetic_monitorv1_http_monitor",),
+    "observability": ("synthetic_monitorv1_http_monitor", "synthetic_monitorv1_dns_monitor"),
     "service_mesh": ("endpoint",),
     "virtual": ("cluster", "virtual_host"),
 }
@@ -45,6 +45,10 @@ RESOURCE_IDENTITIES = {
     ("observability", "synthetic_monitorv1_http_monitor"): (
         "ves.io.schema.observability.synthetic_monitor.v1_http_monitor",
         "HTTP Monitor",
+    ),
+    ("observability", "synthetic_monitorv1_dns_monitor"): (
+        "ves.io.schema.observability.synthetic_monitor.v1_dns_monitor",
+        "DNS Monitor",
     ),
 }
 
