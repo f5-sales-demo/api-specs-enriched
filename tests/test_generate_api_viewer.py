@@ -151,3 +151,34 @@ def test_dns_resource_preserves_literal_path_placeholders_in_code_spans() -> Non
     assert f"`{path}`" in page
     assert "&#123;" not in page
     assert "&#125;" not in page
+
+
+def test_waf_monitoring_uses_exact_namespace_and_literal_placeholders() -> None:
+    path = "/api/data/namespaces/{namespace}/wafs/metrics/client/security_events"
+    spec = {
+        "paths": {
+            path: {
+                "post": {
+                    "operationId": "ves.io.schema.waf.WAFMonitoringAPI.ClientSecurityEventsMetrics"
+                },
+            },
+            "/waf-exclusion-policies": {
+                "get": {"operationId": "ves.io.schema.waf_exclusion_policy.API.List"},
+            },
+            "/waf-signatures": {
+                "get": {
+                    "operationId": "ves.io.schema.waf_signatures_changelog.SignatureCustomApi.GetStagedSignatures"
+                },
+            },
+        },
+    }
+
+    page = generate_api_viewer.generate_resource_page("virtual", "waf", spec)
+
+    assert "title: WAF Monitoring API resource" in page
+    slug = "vesioschemawafwafmonitoringapiclientsecurityeventsmetrics"
+    assert f"| [POST](../../../virtual/operations/{slug}/) | `{path}` |" in page
+    assert page.count("../../../virtual/operations/") == 1
+    assert "/waf-exclusion-policies" not in page
+    assert "/waf-signatures" not in page
+    assert "../../../../specifications/api/virtual.json" in page

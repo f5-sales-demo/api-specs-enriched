@@ -37,11 +37,12 @@ RESOURCE_NAVIGATION = {
     "network": ("advertise_policy", "route"),
     "observability": ("synthetic_monitorv1_http_monitor", "synthetic_monitorv1_dns_monitor"),
     "service_mesh": ("endpoint",),
-    "virtual": ("cluster", "virtual_host"),
+    "virtual": ("cluster", "virtual_host", "waf"),
 }
 
 
 RESOURCE_IDENTITIES = {
+    ("virtual", "waf"): ("ves.io.schema.waf", "WAF Monitoring"),
     ("observability", "synthetic_monitorv1_http_monitor"): (
         "ves.io.schema.observability.synthetic_monitor.v1_http_monitor",
         "HTTP Monitor",
@@ -286,10 +287,11 @@ def generate_resource_page(domain: str, resource: str, spec: dict) -> str:
                 raise ValueError(f"Ambiguous operation route for {domain}/{resource}: {identity}")
             seen.add(slug)
             destination = f"../../../{domain}/operations/{slug}/"
-            # DNS paths use literal placeholders inside Markdown code spans.
+            # Keep placeholders literal inside these Markdown code spans.
             shown_path = (
                 path
-                if (domain, resource) == ("observability", "synthetic_monitorv1_dns_monitor")
+                if (domain, resource)
+                in {("observability", "synthetic_monitorv1_dns_monitor"), ("virtual", "waf")}
                 else _escape_mdx(path)
             )
             rows.append(f"| [{method.upper()}]({destination}) | `{shown_path}` |")
