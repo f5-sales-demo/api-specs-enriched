@@ -34,6 +34,8 @@ jobs:
   verify:
     name: Verify existing release and assets
     runs-on: managed-socketless
+    env:
+      PYTHON_VERSION: '3.15.3' # fleet-python-version
     permissions:
       contents: read
     outputs:
@@ -74,7 +76,12 @@ jobs:
             --json body,assets,tagName > "$receipt_dir/release.json"
           gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
             --dir "$receipt_dir/assets"
-          python3 scripts/release/verify_existing_publication.py \
+          cache="${RUNNER_TOOL_CACHE:?Missing tool cache}/Python/$PYTHON_VERSION"
+          arch="${RUNNER_ARCH,,}"
+          test -f "$cache/$arch.complete"
+          python="$cache/$arch/bin/python"
+          "$python" -c 'import os, platform, sys; assert platform.python_implementation() == "CPython" and platform.python_version() == os.environ["PYTHON_VERSION"] and sys.version_info.releaselevel == "final"; print(platform.python_version(), sys.executable)'
+          "$python" scripts/release/verify_existing_publication.py \
             --release-json "$receipt_dir/release.json" \
             --assets-dir "$receipt_dir/assets" \
             --tag "$RELEASE_TAG" \
