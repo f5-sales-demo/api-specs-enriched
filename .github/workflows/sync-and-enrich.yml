@@ -268,7 +268,12 @@ jobs:
         run: |
           set -euo pipefail
           java_home=/usr/lib/jvm/java-17-openjdk-amd64
-          "${java_home}/bin/java" -version 2>&1 | grep -F '17.0.19'
+          java_version=$("${java_home}/bin/java" -version 2>&1 | awk -F '"' '/^openjdk version / { print $2; exit }')
+          case "$java_version" in
+            17.0.19|17.0.21.1) ;;
+            *) echo "::error::Unexpected catalogued Java 17 version: $java_version"; exit 1 ;;
+          esac
+          printf 'Selected OpenJDK %s from %s\n' "$java_version" "$java_home"
           echo "JAVA_HOME=${java_home}" >> "$GITHUB_ENV"
           echo "${java_home}/bin" >> "$GITHUB_PATH"
 
