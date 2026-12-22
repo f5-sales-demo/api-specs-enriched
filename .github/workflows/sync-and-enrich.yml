@@ -240,13 +240,18 @@ jobs:
           } | sha256sum | cut -d' ' -f1)
           echo "hash=$HASH" >> "$GITHUB_OUTPUT"
 
-      - name: Verify image-resident Biome
+      - name: Select the locked Biome release
+        uses: biomejs/setup-biome@77af1e9ce0cc32955e83b0c3e30c28ae3b81cab7 # v2.8.0
+        with:
+          version: '2.5.6'
+
+      - name: Verify locked Biome
         id: biome
         run: |
           version=$(biome --version | awk '{print $2}')
           test "${version}" = "2.5.6"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
-          echo "Biome ${version} supplied by the immutable runner image"
+          echo "Selected Biome ${version} for output generation"
 
       - name: Restore enriched output cache
         if: github.event_name != 'workflow_dispatch'
