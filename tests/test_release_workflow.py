@@ -110,7 +110,7 @@ def test_downstream_matrix_sets_up_python_before_installing_pyyaml() -> None:
         "\n  notify-downstream:\n", maxsplit=1
     )[0]
 
-    setup_python = "uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97"
+    setup_python = "uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0"
     install = "run: pip install -r requirements.txt"
     verify = 'run: python -c "import yaml; print(yaml.__version__)"'
 
